@@ -1,0 +1,29 @@
+# Node modules
+node_modules/
+
+# Environment files
+.env
+.env.*
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-error.log*
+yarn-debug.log*
+
+# Build output
+dist/
+build/
+tmp/
+
+# Cache
+.cache/
+coverage/
+
+# VS Code
+.vscode/
+
+# System files
+.DS_Store
+Thumbs.db
