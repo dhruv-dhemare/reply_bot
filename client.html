@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>WS Audio Test Client</title>
+</head>
+<body>
+  <h3>ReplyBot WebSocket Audio Test</h3>
+  <button id="start">Start</button>
+  <button id="stop" disabled>Stop & Send</button>
+  <div id="log"></div>
+  <audio id="play" controls></audio>
+
+<script>
+const log = (m) => {
+  document.getElementById("log").innerText += m + "\n";
+}
+
+let ws;
+let mediaRecorder;
+
+document.getElementById("start").onclick = async () => {
+  ws = new WebSocket("ws://localhost:8765");
+  ws.onopen = () => log("WebSocket connected");
+  ws.onmessage = async (evt) => {
+    const msg = JSON.parse(evt.data);
+
+    if (msg.type === "transcription") {
+      log("User said: " + msg.text);
+    }
+
+    if (msg.type === "reply") {
+      log("Bot reply: " + msg.text);
+
+      // decode mp3
+      const binary = atob(msg.audio);
+      const bytes = new Uint8Array([...binary].map(c => c.charCodeAt(0)));
+      const blob = new Blob([bytes], { type: "audio/mp3" });
+      const url = URL.createObjectURL(blob);
+
+      const audioEl = document.getElementById("play");
+      audioEl.src = url;
+      audioEl.play();
+    }
+  };
+
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+
+  mediaRecorder.ondataavailable = (e) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result.split(',')[1];
+      ws.send(JSON.stringify({ type: "audio_chunk", data: base64 }));
+    };
+    reader.readAsDataURL(e.data);
+  };
+
+  mediaRecorder.start(250);
+  log("Recording…");
+  document.getElementById("start").disabled = true;
+  document.getElementById("stop").disabled = false;
+};
+
+document.getElementById("stop").onclick = () => {
+  mediaRecorder.stop();
+  ws.send(JSON.stringify({ type: "end" }));
+  log("Stopped. Processing audio…");
+
+  document.getElementById("start").disabled = false;
+  document.getElementById("stop").disabled = true;
+};
+</script>
+</body>
+</html>
